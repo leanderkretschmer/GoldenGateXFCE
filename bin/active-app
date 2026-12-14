@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+# Zeigt den Namen der aktiven App fett in der Menüleiste (xfce4-genmon-plugin)
+id=$(xprop -root _NET_ACTIVE_WINDOW 2>/dev/null | awk '{print $NF}')
+name=""
+if [[ $id =~ ^0x[0-9a-f]+$ && $id != 0x0 ]]; then
+  cls=$(xprop -id "$id" WM_CLASS 2>/dev/null | awk -F'"' '{print $4}')
+  case "${cls,,}" in
+    xfce4-terminal) name="Terminal" ;;
+    thunar)         name="Finder" ;;
+    xfdesktop|xfce4-panel|"") name="Finder" ;;
+    firefox*|firefox-esr) name="Firefox" ;;
+    *) name="${cls#Xfce4-}"; name="${name^}" ;;
+  esac
+else
+  name="Finder"
+fi
+name=${name//&/&amp;}; name=${name//</&lt;}
+printf '<txt><span weight="bold">%s</span></txt>\n<tool></tool>\n' "$name"

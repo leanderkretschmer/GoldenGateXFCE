@@ -1,0 +1,38 @@
+/* >>> GoldenGateXFCE >>> (wird von install.sh/uninstall.sh verwaltet) */
+vte-terminal, VteTerminal { padding: 8px 12px; }
+
+.xfce4-panel.background {
+  border-radius: 20px;
+  border: none;
+  box-shadow: none;
+}
+.xfce4-panel button, .xfce4-panel button.flat, .xfce4-panel .tasklist button {
+  border-radius: 10px;
+  background: transparent;
+  background-image: none;
+  border: none;
+  box-shadow: none;
+  outline: none;
+  padding: 0 3px;
+  min-height: 0;
+  min-width: 0;
+}
+.xfce4-panel button:hover, .xfce4-panel button:checked, .xfce4-panel button:active,
+.xfce4-panel .tasklist button:hover, .xfce4-panel .tasklist button:checked {
+  background: transparent;
+  background-image: none;
+  box-shadow: none;
+  border: none;
+}
+.xfce4-panel label, .xfce4-panel button label {
+  color: #ffffff;
+  text-shadow: 0 0 3px rgba(0,0,0,0.35);
+}
+/* externe Plugins (eigene Prozesse) dürfen keinen eigenen Hintergrund malen */
+plug, plug.background, .xfce4-panel plug, window.xfce4-panel-plugin {
+  background: transparent;
+  background-color: transparent;
+  border-radius: 0;
+}
+#whiskermenu-window, .whiskermenu-window { border-radius: 18px; }
+/* <<< GoldenGateXFCE <<< */

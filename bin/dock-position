@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+# Hält das Dock (panel-2) mittig mit Abstand zum unteren Rand, auch nach Auflösungswechseln (z. B. RDP).
+GAP=${GOLDENGATE_DOCK_GAP:-8}   # logische Pixel
+last=""
+while :; do
+  read -r pw ph < <(xrandr 2>/dev/null | sed -n 's/.*current \([0-9]*\) x \([0-9]*\).*/\1 \2/p')
+  s=$(xfconf-query -c xsettings -p /Gdk/WindowScalingFactor 2>/dev/null || echo 1)
+  size=$(xfconf-query -c xfce4-panel -p /panels/panel-2/size 2>/dev/null || echo 50)
+  if [[ -n $pw && $s -ge 1 ]]; then
+    w=$((pw / s)); h=$((ph / s)); pos="p=0;x=$((w / 2));y=$((h - GAP - size / 2))"
+    if [[ $pos != "$last" ]]; then
+      xfconf-query -c xfce4-panel -p /panels/panel-2/position -s "$pos" && last=$pos
+    fi
+  fi
+  sleep 3
+done

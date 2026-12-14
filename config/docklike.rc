@@ -1,0 +1,13 @@
+[user]
+pinned=thunar;launchpad;firefox-esr;xfce4-terminal;spotlight;
+indicatorOrientation=0
+indicatorStyle=1
+inactiveIndicatorStyle=1
+indicatorColorFromTheme=false
+indicatorColor=rgb(255,255,255)
+inactiveColor=rgb(255,255,255)
+forceIconSize=true
+iconSize=44
+noWindowsListIfSingle=true
+showPreviews=false
+showWindowCount=false

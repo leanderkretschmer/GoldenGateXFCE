@@ -1,0 +1,8 @@
+#!/bin/sh
+# Launchpad schnell ein-/ausblenden: läuft der Dienst, genügt ein Signal; sonst wird er gestartet.
+pid=$(pgrep -u "$(id -u)" -f 'goldengate/launchpad\.py' | head -n 1)
+if [ -n "$pid" ]; then
+  kill -USR1 "$pid"
+else
+  setsid -f python3 -I "${XDG_DATA_HOME:-$HOME/.local/share}/goldengate/launchpad.py" >/dev/null 2>&1
+fi

@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+# Dynamisches Wallpaper für GoldenGateXFCE.
+#
+# Eigene Bilder (z. B. das Original-Wallpaper deines Macs) in
+#   "$(xdg-user-dir PICTURES)/GoldenGate/"
+# legen. Dateiname mit day/light/tag = Tagbild, night/dark/nacht = Nachtbild,
+# sonst gilt das erste Bild rund um die Uhr. Ohne eigene Bilder werden die
+# mitgelieferten, selbst gerenderten Golden-Gate-Bilder verwendet.
+# Tag = 07–19 Uhr. Läuft per Autostart.
+
+share="${XDG_DATA_HOME:-$HOME/.local/share}/goldengate"
+pics="$(xdg-user-dir PICTURES 2>/dev/null || echo "$HOME/Pictures")/GoldenGate"
+last=""
+
+pick() {
+  shopt -s nullglob nocaseglob
+  local all=("$pics"/*.{jpg,jpeg,png,webp})
+  local day=("$pics"/*{day,light,tag}*.{jpg,jpeg,png,webp})
+  local night=("$pics"/*{night,dark,nacht}*.{jpg,jpeg,png,webp})
+  if (( ${#all[@]} )); then
+    if [[ $1 == day ]]; then echo "${day[0]:-${all[0]}}"; else echo "${night[0]:-${all[0]}}"; fi
+  elif [[ $1 == day ]]; then echo "$share/wallpapers/golden-gate.jpg"
+  else echo "$share/wallpapers/golden-gate-night.jpg"; fi
+}
+
+while :; do
+  h=$((10#$(date +%H)))
+  if (( h >= 7 && h < 19 )); then wp=$(pick day); else wp=$(pick night); fi
+  if [[ $wp != "$last" ]]; then
+    while read -r p; do
+      xfconf-query -c xfce4-desktop -p "$p" -s "$wp"
+    done < <(xfconf-query -c xfce4-desktop -l | grep -E '/workspace[0-9]+/last-image$')
+    last=$wp
+  fi
+  sleep 60
+done

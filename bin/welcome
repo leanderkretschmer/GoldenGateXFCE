@@ -1,0 +1,47 @@
+#!/usr/bin/env bash
+# SSH-Begrüßung – aufgerufen aus ~/.bashrc bei SSH-Login
+export LC_ALL=C
+R=$'\e[0m'; B=$'\e[1m'; D=$'\e[38;5;245m'; C1=$'\e[38;5;75m'; C2=$'\e[38;5;80m'; C3=$'\e[38;5;141m'
+G=$'\e[38;5;114m'; Y=$'\e[38;5;179m'; RD=$'\e[38;5;203m'
+
+bar() { # bar <prozent> <breite>
+  local p=$1 w=${2:-20} f col
+  f=$(( p * w / 100 )); col=$G; (( p >= 70 )) && col=$Y; (( p >= 90 )) && col=$RD
+  local i out="$col"; for ((i=0;i<w;i++)); do (( i == f )) && out+="$D"; out+='━'; done; printf '%s' "$out$R"
+}
+row() { printf "  ${D}%-9s${R} %s\n" "$1" "$2"; }
+
+h=$(date +%H); if   (( 10#$h < 5 ));  then greet="Gute Nacht"
+elif (( 10#$h < 11 )); then greet="Guten Morgen"
+elif (( 10#$h < 18 )); then greet="Hallo"
+else greet="Guten Abend"; fi
+
+host=$(hostname -s); os=$(. /etc/os-release; echo "$PRETTY_NAME")
+up=$(uptime -p | sed -E 's/^up //; s/weeks?/Wo./; s/days?/T./; s/hours?/Std./; s/minutes?/Min./g')
+read -r l1 l5 l15 _ < /proc/loadavg
+ip=$(hostname -I | awk '{print $1}')
+read -r mt mu < <(free -m | awk '/^Mem:/{print $2, $2-$7}')
+mp=$(( mu * 100 / mt ))
+read -r ds du dp < <(df -h --output=size,used,pcent / | awk 'NR==2{gsub("%","",$3); print $1,$2,$3}')
+users=$(who | awk '{print $1}' | sort -u | wc -l)
+
+echo
+if ! "$(dirname "$0")/welcome-banner" 2>/dev/null; then
+  printf "  ${C1}${B}%s${R}\n" "$host"
+fi
+echo
+printf "  ${C3}❯${R} ${B}%s${R} ${D}Willkommen auf ${R}${C2}%s${R}\n" "$greet, $USER!" "$host"
+echo
+row "System"  "${C2}${os}${R} ${D}· $(uname -r)${R}"
+row "Datum"   "$(LC_ALL=de_DE.UTF-8 date '+%A, %d. %B %Y · %H:%M' 2>/dev/null || date)"
+row "Laufzeit" "${up}"
+row "Last"    "${l1} ${D}${l5} ${l15}  ($(nproc) Kerne)${R}"
+row "RAM"     "$(bar $mp) $(( mu / 1024 ))/$(( mt / 1024 )) GiB ${D}(${mp}%)${R}"
+row "Disk /"  "$(bar $dp) ${du}/${ds} ${D}(${dp}%)${R}"
+if command -v nvidia-smi >/dev/null; then
+  IFS=',' read -r gn gt gu gm gmt < <(nvidia-smi --query-gpu=name,temperature.gpu,utilization.gpu,memory.used,memory.total --format=csv,noheader,nounits 2>/dev/null | head -1)
+  [ -n "$gn" ] && row "GPU" "${gn#NVIDIA }${D} · ${R}${gt// /}°C${D} · ${R}${gu// /}%${D} · ${R}${gm// /}/${gmt// /} MiB"
+fi
+row "IP"      "${ip}"
+row "Nutzer"  "${users} angemeldet"
+echo
