@@ -1,6 +1,6 @@
 [user]
-pinned=thunar;launchpad;firefox-esr;xfce4-terminal;spotlight;
-indicatorOrientation=0
+pinned=thunar;launchpad;firefox-esr;xfce4-terminal;taskmanager;
+indicatorOrientation=1
 indicatorStyle=1
 inactiveIndicatorStyle=1
 indicatorColorFromTheme=false

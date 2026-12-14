@@ -75,6 +75,21 @@ python3 ~/.local/share/goldengate/pve_widget.py --test   # Verbindung prüfen
 
 Ohne Proxmox‑Konfiguration rückt die App‑Ablage automatisch nach oben.
 
+## Remote-Desktop (xrdp)
+
+GoldenGateXFCE läuft auch per RDP (getestet mit xrdp 0.10 und GPU‑Beschleunigung). Erfahrungen daraus:
+
+- **Ton:** Debian 13 hat kein xrdp‑Modul für PulseAudio mehr. `install.sh --deps` installiert in
+  xrdp‑Umgebungen `pipewire-audio pipewire-module-xrdp` (ersetzt PulseAudio); danach einmal neu anmelden.
+  Ausgabe ist dann `xrdp-sink`, die Lautstärke im Kontrollzentrum steuert sie.
+- **Flüssiges Bild:** In `/etc/xrdp/gfx.toml` H.264 vor RemoteFX stellen – mit `xrdp-accel-assist`
+  kodiert dann die GPU statt der CPU (bei uns sank die Xorg‑Last von > 90 % auf ~13 %):
+  `order = [ "H.264", "RFX" ]`, danach neu verbinden.
+- **Mehrere Monitore:** Menüleiste und Dock sitzen auf dem primären Monitor. Ist die Gesamtfläche
+  breiter oder höher als 8192 px (z. B. drei 5K‑Monitore), zeichnet xfdesktop keinen Hintergrund mehr –
+  dann übernimmt `desktop_bg.py`. Besser: die Gesamtauflösung im RDP‑Client auf höchstens 8192 px Breite (z. B. 4K) begrenzen.
+- Fensterschatten sind abgeschaltet, das spart Compositing‑Arbeit.
+
 ## Entfernen
 
 ```bash

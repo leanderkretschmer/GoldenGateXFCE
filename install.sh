@@ -39,6 +39,10 @@ command -v xfconf-query >/dev/null || { echo "xfconf-query fehlt – läuft hier
 
 PKGS=(xfce4-docklike-plugin xfce4-genmon-plugin xfce4-whiskermenu-plugin xfce4-pulseaudio-plugin
       python3-gi gir1.2-gtk-3.0 python3-pil python3-psutil python3-requests libheif1 libheif-plugin-libde265 x11-utils curl git xz-utils unzip xdg-user-dirs)
+# Remote-Desktop (xrdp): Ton über PipeWire – Debian 13 liefert kein xrdp-Modul mehr für PulseAudio
+if [[ -n "${XRDP_SESSION:-}" ]] || [[ -x /usr/sbin/xrdp ]]; then
+  PKGS+=(pipewire-audio pipewire-module-xrdp)
+fi
 missing=()
 for p in "${PKGS[@]}"; do dpkg -s "$p" >/dev/null 2>&1 || missing+=("$p"); done
 if (( ${#missing[@]} )); then
@@ -261,6 +265,9 @@ set_s xfwm4 /general/title_alignment center
 set_s xfwm4 /general/button_layout "CHM|"
 set_b xfwm4 /general/use_compositing true
 set_b xfwm4 /general/show_dock_shadow false
+# Fensterschatten aus: spart viel Compositing-Arbeit, v. a. per Remote-Desktop
+set_b xfwm4 /general/show_frame_shadow false
+set_b xfwm4 /general/show_popup_shadow false
 
 # GTK-CSS-Block (Menüleiste/Dock) einsetzen bzw. ersetzen
 mkdir -p "$CONF/gtk-3.0"; touch "$CONF/gtk-3.0/gtk.css"
@@ -323,6 +330,7 @@ set_b $P /panels/dark-mode true
 # Menüleiste oben: Logo-Menü | aktive App | … | Tray | Lautstärke | Suche | Uhr
 set_s $P /panels/panel-1/position "p=6;x=0;y=0"
 set_u $P /panels/panel-1/length 100
+set_s $P /panels/panel-1/output-name Primary
 set_b $P /panels/panel-1/position-locked true
 set_u $P /panels/panel-1/size 26
 set_u $P /panels/panel-1/icon-size 0
@@ -363,6 +371,7 @@ set_s $P /plugins/plugin-7/digital-time-font "Inter Medium 10"
 # Dock unten
 set_s $P /panels/panel-2/position "p=10;x=0;y=0"
 set_u $P /panels/panel-2/length 1
+set_s $P /panels/panel-2/output-name Primary
 set_b $P /panels/panel-2/position-locked true
 set_u $P /panels/panel-2/icon-size 0
 set_u $P /panels/panel-2/autohide-behavior 0
