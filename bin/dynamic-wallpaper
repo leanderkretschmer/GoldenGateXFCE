@@ -1,36 +1,68 @@
-#!/usr/bin/env bash
-# Dynamisches Wallpaper für GoldenGateXFCE.
-#
-# Eigene Bilder (z. B. das Original-Wallpaper deines Macs) in
-#   "$(xdg-user-dir PICTURES)/GoldenGate/"
-# legen. Dateiname mit day/light/tag = Tagbild, night/dark/nacht = Nachtbild,
-# sonst gilt das erste Bild rund um die Uhr. Ohne eigene Bilder werden die
-# mitgelieferten, selbst gerenderten Golden-Gate-Bilder verwendet.
-# Tag = 07–19 Uhr. Läuft per Autostart.
+#!/usr/bin/env python3
+"""GoldenGateXFCE – dynamisches Wallpaper (hell ↔ dunkel).
 
-share="${XDG_DATA_HOME:-$HOME/.local/share}/goldengate"
-pics="$(xdg-user-dir PICTURES 2>/dev/null || echo "$HOME/Pictures")/GoldenGate"
-last=""
+    dynamic-wallpaper                    Dienst: folgt im Modus „auto“ der Tageszeit, reagiert auf Änderungen
+    dynamic-wallpaper --import X.heic    macOS-Dynamic-Wallpaper übernehmen (hell/dunkel extrahieren, setzen)
+    dynamic-wallpaper --set light.jpg dark.jpg
+    dynamic-wallpaper --mix 0..100       manuell festlegen   |   --auto   zurück zur Tageszeit
+    dynamic-wallpaper --once             einmal anwenden und beenden
+"""
+import os
+import signal
+import sys
+import time
 
-pick() {
-  shopt -s nullglob nocaseglob
-  local all=("$pics"/*.{jpg,jpeg,png,webp})
-  local day=("$pics"/*{day,light,tag}*.{jpg,jpeg,png,webp})
-  local night=("$pics"/*{night,dark,nacht}*.{jpg,jpeg,png,webp})
-  if (( ${#all[@]} )); then
-    if [[ $1 == day ]]; then echo "${day[0]:-${all[0]}}"; else echo "${night[0]:-${all[0]}}"; fi
-  elif [[ $1 == day ]]; then echo "$share/wallpapers/golden-gate.jpg"
-  else echo "$share/wallpapers/golden-gate-night.jpg"; fi
-}
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import goldengate_wall as gw  # noqa: E402
 
-while :; do
-  h=$((10#$(date +%H)))
-  if (( h >= 7 && h < 19 )); then wp=$(pick day); else wp=$(pick night); fi
-  if [[ $wp != "$last" ]]; then
-    while read -r p; do
-      xfconf-query -c xfce4-desktop -p "$p" -s "$wp"
-    done < <(xfconf-query -c xfce4-desktop -l | grep -E '/workspace[0-9]+/last-image$')
-    last=$wp
-  fi
-  sleep 60
-done
+PICTURES = os.path.expanduser("~/Bilder") if os.path.isdir(os.path.expanduser("~/Bilder")) else os.path.expanduser("~/Pictures")
+
+
+def apply_now():
+    cfg, mix = gw.current()
+    gw.apply(gw.render(cfg, mix))
+    return mix
+
+
+def daemon():
+    state = {"wake": False}
+    signal.signal(signal.SIGUSR1, lambda *_: state.update(wake=True))
+    last = None
+    while True:
+        try:
+            cfg, mix = gw.current()
+            mix = int(round(mix / gw.STEP) * gw.STEP)
+            sig = (cfg["light"], cfg["dark"], mix)
+            if sig != last:
+                gw.apply(gw.render(cfg, mix))
+                last = sig
+        except Exception as e:  # Bild fehlt o. Ä. – später erneut versuchen
+            print("dynamic-wallpaper:", e, file=sys.stderr)
+        for _ in range(60):  # 60 s warten, SIGUSR1 weckt sofort
+            if state["wake"]:
+                state["wake"] = False
+                break
+            time.sleep(1)
+
+
+def main(a):
+    if not a:
+        return daemon()
+    if a[0] == "--import" and len(a) > 1:
+        light, dark = gw.import_heic(a[1], os.path.join(PICTURES, "GoldenGate"))
+        gw.save(light=light, dark=dark)
+        print("hell:  ", light, "\ndunkel:", dark)
+    elif a[0] == "--set" and len(a) > 2:
+        gw.save(light=os.path.abspath(a[1]), dark=os.path.abspath(a[2]))
+    elif a[0] == "--mix" and len(a) > 1:
+        gw.save(mode="manual", mix=int(a[1]))
+    elif a[0] == "--auto":
+        gw.save(mode="auto")
+    elif a[0] != "--once":
+        print(__doc__)
+        return 2
+    print("Dunkelgrad:", apply_now(), "%")
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

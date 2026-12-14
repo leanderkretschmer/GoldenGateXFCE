@@ -1,0 +1,65 @@
+#!/bin/sh
+# Desktopsymbole ein-/ausblenden (wie „Ansicht → Desktopsymbole anzeigen“ unter Windows).
+#
+# Der Symbolstil bleibt auf „Dateisymbole“ (2) – nur so zeigt das Rechtsklickmenü des
+# Desktops weiterhin die Thunar-Aktionen und damit diesen Schalter. Ausgeblendet werden
+#   • die Spezialsymbole (Dateisystem, Persönlicher Ordner, Papierkorb, Laufwerke …)
+#   • alle Dateien im Schreibtisch-Ordner über eine .hidden-Datei (nichts wird verschoben)
+# Die vorherigen Einstellungen merkt sich der Zustand in ~/.config/goldengate/desktop-icons.state.
+#
+#   desktop-icons-toggle [hide|show|toggle|status]
+CH=xfce4-desktop
+STATE="${XDG_CONFIG_HOME:-$HOME/.config}/goldengate/desktop-icons.state"
+DESK=$(xdg-user-dir DESKTOP 2>/dev/null || echo "$HOME/Desktop")
+MARK="# goldengate-desktop-icons"
+KEYS="show-filesystem show-home show-trash show-removable show-device-fixed show-device-removable show-network-removable show-unknown-removable"
+
+get() { xfconf-query -c $CH -p "/desktop-icons/file-icons/$1" 2>/dev/null || echo true; }
+# Dateien im Schreibtisch-Ordner: GLib merkt sich .hidden ca. 5 s – danach Symbole neu aufbauen
+rebuild() {
+  ls -A "$DESK" 2>/dev/null | grep -qvx '.hidden' || return 0
+  ( for wait in 7 6; do      # zweiter Durchgang als Absicherung gegen den GLib-Cache
+      sleep $wait
+      xfconf-query -c $CH -p /desktop-icons/style -s 0; sleep 0.5
+      xfconf-query -c $CH -p /desktop-icons/style -s 2
+    done ) >/dev/null 2>&1 &
+}
+set_() { xfconf-query -c $CH -p "/desktop-icons/file-icons/$1" -n -t bool -s "$2" 2>/dev/null ||
+         xfconf-query -c $CH -p "/desktop-icons/file-icons/$1" -s "$2"; }
+
+hide() {
+  [ -f "$STATE" ] && return 0
+  mkdir -p "$(dirname "$STATE")"
+  style=$(xfconf-query -c $CH -p /desktop-icons/style 2>/dev/null || echo 2)
+  { echo "style=$style"; for k in $KEYS; do echo "$k=$(get $k)"; done; } > "$STATE"
+  [ "$style" = 2 ] || xfconf-query -c $CH -p /desktop-icons/style -n -t int -s 2 2>/dev/null ||
+                      xfconf-query -c $CH -p /desktop-icons/style -s 2
+  for k in $KEYS; do set_ $k false; done
+  # vorhandene .hidden des Nutzers erhalten, eigene Einträge markiert anhängen
+  if [ -d "$DESK" ]; then
+    [ -f "$DESK/.hidden" ] && cp "$DESK/.hidden" "$STATE.hidden-orig"
+    { echo "$MARK"; ls -A "$DESK" | grep -vx '.hidden'; } >> "$DESK/.hidden"
+  fi
+  rebuild
+}
+
+show() {
+  [ -f "$STATE" ] || return 0
+  while IFS='=' read -r k v; do
+    case $k in
+      style) [ "$v" = 2 ] || xfconf-query -c $CH -p /desktop-icons/style -s "$v" ;;
+      show-*) set_ "$k" "$v" ;;
+    esac
+  done < "$STATE"
+  if [ -f "$STATE.hidden-orig" ]; then mv "$STATE.hidden-orig" "$DESK/.hidden"
+  else rm -f "$DESK/.hidden"; fi
+  rm -f "$STATE"
+  rebuild
+}
+
+case "${1:-toggle}" in
+  hide) hide ;;
+  show) show ;;
+  status) [ -f "$STATE" ] && echo hidden || echo visible ;;
+  *) if [ -f "$STATE" ]; then show; else hide; fi ;;
+esac

@@ -15,11 +15,23 @@ pkill -u "$USER" -f "$GG/dynamic-wallpaper" 2>/dev/null || true
 pkill -u "$USER" -f "$GG/dock-position" 2>/dev/null || true
 pkill -u "$USER" -f "$GG/launchpad.py" 2>/dev/null || true
 pkill -u "$USER" -f "$GG/app_widget.py" 2>/dev/null || true
+pkill -u "$USER" -f "$GG/controlcenter.py" 2>/dev/null || true
 pkill -u "$USER" -f "$GG/pve_widget.py" 2>/dev/null || true
+
+# ausgeblendete Desktopsymbole wieder anzeigen und Thunar-Aktion entfernen
+[[ -x "$GG/desktop-icons-toggle" ]] && "$GG/desktop-icons-toggle" show 2>/dev/null || true
+if [[ -f "$CONF/Thunar/uca.xml" ]]; then
+  python3 -I - "$CONF/Thunar/uca.xml" <<'PY'
+import re, sys
+p = sys.argv[1]; s = open(p).read()
+open(p, "w").write(re.sub(r"<action>(?:(?!</action>).)*?<unique-id>goldengate-desktop-icons</unique-id>.*?</action>\n?", "", s, flags=re.S))
+PY
+fi
 
 echo "==> Entferne Programme, Starter und Autostart-Einträge"
 rm -f "$CONF/autostart/goldengate-wallpaper.desktop" "$CONF/autostart/goldengate-dock.desktop" "$CONF/autostart/goldengate-launchpad.desktop" \
-      "$CONF/autostart/goldengate-app-widget.desktop" "$CONF/autostart/goldengate-pve-widget.desktop"
+      "$CONF/autostart/goldengate-app-widget.desktop" "$CONF/autostart/goldengate-pve-widget.desktop" \
+      "$CONF/autostart/goldengate-controlcenter.desktop"
 for f in "$SHARE/applications/"*.desktop; do
   [[ -f $f ]] && grep -q '^X-GoldenGateXFCE=true' "$f" && rm -f "$f"
 done

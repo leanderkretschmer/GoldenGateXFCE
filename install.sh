@@ -38,7 +38,7 @@ ok()   { printf '%s✓%s   %s\n' "$c_ok" "$c_off" "$*"; }
 command -v xfconf-query >/dev/null || { echo "xfconf-query fehlt – läuft hier XFCE?" >&2; exit 1; }
 
 PKGS=(xfce4-docklike-plugin xfce4-genmon-plugin xfce4-whiskermenu-plugin xfce4-pulseaudio-plugin
-      python3-gi gir1.2-gtk-3.0 python3-pil python3-psutil python3-requests x11-utils curl git xz-utils unzip xdg-user-dirs)
+      python3-gi gir1.2-gtk-3.0 python3-pil python3-psutil python3-requests libheif1 libheif-plugin-libde265 x11-utils curl git xz-utils unzip xdg-user-dirs)
 missing=()
 for p in "${PKGS[@]}"; do dpkg -s "$p" >/dev/null 2>&1 || missing+=("$p"); done
 if (( ${#missing[@]} )); then
@@ -104,9 +104,10 @@ fi
 step "Installiere GoldenGateXFCE-Programme nach $GG"
 mkdir -p "$GG/wallpapers" "$SHARE/applications" "$SHARE/icons/hicolor/scalable/apps" "$CONF/autostart" \
          "$(xdg-user-dir PICTURES 2>/dev/null || echo "$HOME/Pictures")/GoldenGate"
-install -m 755 "$REPO"/bin/{spotlight.py,launchpad.py,launchpad-toggle,taskmanager.py,active-app,dynamic-wallpaper,dock-position,welcome,welcome-banner} "$GG/"
+install -m 755 "$REPO"/bin/{spotlight.py,launchpad.py,launchpad-toggle,taskmanager.py,controlcenter.py,controlcenter-toggle,active-app,dynamic-wallpaper,dock-position,welcome,welcome-banner} "$GG/"
+install -m 644 "$REPO/bin/goldengate_wall.py" "$GG/"
 install -m 644 "$REPO"/assets/wallpapers/*.jpg "$GG/wallpapers/"
-install -m 644 "$REPO/assets/icons/goldengate-logo.svg" "$SHARE/icons/hicolor/scalable/apps/"
+install -m 644 "$REPO"/assets/icons/{goldengate-logo,goldengate-controlcenter}.svg "$SHARE/icons/hicolor/scalable/apps/"
 gtk-update-icon-cache -q "$SHARE/icons/hicolor" 2>/dev/null || true
 
 desktop() { # desktop <datei> <Name> <Exec> <Icon> <Kommentar> [WMClass]
@@ -126,6 +127,8 @@ desktop spotlight.desktop "Spotlight" "python3 -I $GG/spotlight.py" org.xfce.app
         "Programme suchen, rechnen, im Web suchen" spotlight
 desktop launchpad.desktop "Launchpad" "$GG/launchpad-toggle" view-app-grid \
         "Alle Programme anzeigen" launchpad
+desktop controlcenter.desktop "Kontrollzentrum" "$GG/controlcenter-toggle" goldengate-controlcenter \
+        "Helligkeit, Ton, Netzwerk und Hintergrund hell/dunkel" controlcenter
 desktop taskmanager.desktop "Aktivitätsanzeige" "python3 -I $GG/taskmanager.py" utilities-system-monitor \
         "CPU, Arbeitsspeicher, Datenträger, Netzwerk und GPU überwachen" taskmanager
 # Thunar als „Finder“ mit Finder-Icon
@@ -155,8 +158,17 @@ Name=GoldenGateXFCE – Launchpad-Dienst
 Exec=python3 -I $GG/launchpad.py --daemon
 X-GNOME-Autostart-enabled=true
 EOF
+cat > "$CONF/autostart/goldengate-controlcenter.desktop" <<EOF
+[Desktop Entry]
+Type=Application
+Name=GoldenGateXFCE – Kontrollzentrum-Dienst
+Exec=python3 -I $GG/controlcenter.py --daemon
+X-GNOME-Autostart-enabled=true
+EOF
 pkill -u "$USER" -f "$GG/launchpad.py" 2>/dev/null || true
 setsid -f python3 -I "$GG/launchpad.py" --daemon >/dev/null 2>&1
+pkill -u "$USER" -f "$GG/controlcenter.py" 2>/dev/null || true
+setsid -f python3 -I "$GG/controlcenter.py" --daemon >/dev/null 2>&1
 update-desktop-database -q "$SHARE/applications" 2>/dev/null || true
 
 # ---------------------------------------------------------------- Desktop-Widgets
@@ -187,6 +199,32 @@ else
 fi
 pkill -u "$USER" -f "$GG/app_widget.py" 2>/dev/null || true
 setsid -f python3 -I "$GG/app_widget.py" >/dev/null 2>&1
+
+# ---------------------------------------------------------------- Desktopsymbole ein/aus
+step "Rechtsklickmenü des Desktops: „Desktopsymbole ein-/ausblenden“"
+install -m 755 "$REPO/bin/desktop-icons-toggle" "$GG/"
+# Thunar-Aktion (erscheint auch im Rechtsklickmenü des Desktops); eindeutige ID für Updates/Deinstallation
+mkdir -p "$CONF/Thunar"
+python3 -I - "$CONF/Thunar/uca.xml" "$GG/desktop-icons-toggle" <<'PY'
+import os, re, sys
+p, cmd = sys.argv[1], sys.argv[2]
+s = open(p).read() if os.path.exists(p) else '<?xml version="1.0" encoding="UTF-8"?>\n<actions>\n</actions>\n'
+s = re.sub(r"<action>(?:(?!</action>).)*?<unique-id>goldengate-desktop-icons</unique-id>.*?</action>\n?", "", s, flags=re.S)
+act = f"""<action>
+\t<icon>user-desktop</icon>
+\t<name>Desktopsymbole ein-/ausblenden</name>
+\t<submenu></submenu>
+\t<unique-id>goldengate-desktop-icons</unique-id>
+\t<command>{cmd} toggle</command>
+\t<description>Symbole auf dem Schreibtisch ein- oder ausblenden</description>
+\t<range></range>
+\t<patterns>*</patterns>
+\t<directories/>
+</action>
+"""
+open(p, "w").write(s.replace("</actions>", act + "</actions>"))
+PY
+ok "Rechtsklick auf den Desktop → „Desktopsymbole ein-/ausblenden“"
 ok "Programme installiert"
 
 # ---------------------------------------------------------------- Aussehen
@@ -281,7 +319,7 @@ set_u $P /panels/panel-1/size 26
 set_u $P /panels/panel-1/icon-size 0
 set_u $P /panels/panel-1/background-style 1
 xfconf-query -c $P -p /panels/panel-1/background-rgba -n --force-array -t double -s 0 -t double -s 0 -t double -s 0 -t double -s 0
-xfconf-query -c $P -p /panels/panel-1/plugin-ids -n --force-array -t int -s 1 -t int -s 2 -t int -s 3 -t int -s 4 -t int -s 5 -t int -s 6 -t int -s 7
+xfconf-query -c $P -p /panels/panel-1/plugin-ids -n --force-array -t int -s 1 -t int -s 2 -t int -s 3 -t int -s 4 -t int -s 5 -t int -s 6 -t int -s 30 -t int -s 7
 set_s $P /plugins/plugin-1 whiskermenu
 set_s $P /plugins/plugin-1/button-icon goldengate-logo
 set_b $P /plugins/plugin-1/show-button-title false
@@ -303,6 +341,10 @@ set_s $P /plugins/plugin-5 pulseaudio
 set_s $P /plugins/plugin-6 launcher
 sed 's/^Icon=.*/Icon=system-search-symbolic/' "$SHARE/applications/spotlight.desktop" > "$CONF/xfce4/panel/launcher-6/spotlight.desktop"
 xfconf-query -c $P -p /plugins/plugin-6/items -n --force-array -t string -s spotlight.desktop
+set_s $P /plugins/plugin-30 launcher
+mkdir -p "$CONF/xfce4/panel/launcher-30"
+grep -v '^NoDisplay' "$SHARE/applications/controlcenter.desktop" > "$CONF/xfce4/panel/launcher-30/controlcenter.desktop"
+xfconf-query -c $P -p /plugins/plugin-30/items -n --force-array -t string -s controlcenter.desktop
 set_s $P /plugins/plugin-7 clock
 set_u $P /plugins/plugin-7/mode 2
 set_u $P /plugins/plugin-7/digital-layout 3
@@ -313,16 +355,19 @@ set_s $P /plugins/plugin-7/digital-time-font "Inter Medium 10"
 set_s $P /panels/panel-2/position "p=10;x=0;y=0"
 set_u $P /panels/panel-2/length 1
 set_b $P /panels/panel-2/position-locked true
-set_u $P /panels/panel-2/size 50
 set_u $P /panels/panel-2/icon-size 0
 set_u $P /panels/panel-2/autohide-behavior 0
 set_u $P /panels/panel-2/background-style 1
-xfconf-query -c $P -p /panels/panel-2/background-rgba -n --force-array -t double -s 0.16 -t double -s 0.16 -t double -s 0.20 -t double -s 0.42
 if (( have_docklike )); then
+  # Dock ohne Hintergrund: nur die App-Symbole
+  set_u $P /panels/panel-2/size 64
+  xfconf-query -c $P -p /panels/panel-2/background-rgba -n --force-array -t double -s 0 -t double -s 0 -t double -s 0 -t double -s 0
   xfconf-query -c $P -p /panels/panel-2/plugin-ids -n --force-array -t int -s 8
   set_s $P /plugins/plugin-8 docklike
   cp "$REPO/config/docklike.rc" "$CONF/xfce4/panel/docklike-8.rc"
 else
+  set_u $P /panels/panel-2/size 50
+  xfconf-query -c $P -p /panels/panel-2/background-rgba -n --force-array -t double -s 0.16 -t double -s 0.16 -t double -s 0.20 -t double -s 0.42
   ids=(); n=8
   for app in thunar launchpad firefox-esr xfce4-terminal spotlight taskmanager; do
     f=""; for d in "$SHARE/applications" /usr/share/applications; do [[ -f "$d/$app.desktop" ]] && { f="$d/$app.desktop"; break; }; done
@@ -360,5 +405,5 @@ fi
 
 echo
 ok "Fertig. Sicherung: $BACKUP   –   Rückgängig: ./uninstall.sh"
-echo "    Tipp: Eigene Wallpaper (z. B. das Original deines Macs) nach"
-echo "          $(xdg-user-dir PICTURES 2>/dev/null || echo "$HOME/Pictures")/GoldenGate/ legen."
+echo "    Tipp: Dynamisches macOS-Wallpaper (.heic) übernehmen:"
+echo "          $GG/dynamic-wallpaper --import ~/Downloads/Datei.heic"

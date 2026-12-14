@@ -1,0 +1,12 @@
+#!/bin/sh
+# Kontrollzentrum ein-/ausblenden: läuft der Dienst, genügt ein Signal; sonst wird er gestartet.
+pid=$(pgrep -u "$(id -u)" -f 'goldengate/controlcenter\.py' | head -n 1)
+if [ -n "$pid" ]; then
+  kill -USR1 "$pid"
+else
+  GG="${XDG_DATA_HOME:-$HOME/.local/share}/goldengate"
+  setsid -f python3 -I "$GG/controlcenter.py" --daemon >/dev/null 2>&1
+  sleep 0.6
+  pid=$(pgrep -u "$(id -u)" -f 'goldengate/controlcenter\.py' | head -n 1)
+  [ -n "$pid" ] && kill -USR1 "$pid"
+fi

@@ -25,7 +25,9 @@ Ein macOS‑27‑„Golden Gate“‑inspirierter Desktop für **XFCE 4.20** (ge
 | **Launchpad** (`Super`+`A`) | alle Programme im Vollbild‑Raster über dem weichgezeichneten Wallpaper, mit Seiten & Suche |
 | **Aktivitätsanzeige** (`Strg`+`Umschalt`+`Esc`) | Taskmanager: Prozesse (sortierbar, beenden) und Leistung für CPU (je Kern), RAM, Datenträger, Netzwerk und **NVIDIA‑GPUs** (via `nvidia-smi`) mit 60‑s‑Verlauf |
 | **Widgets** | Glas‑Karten im macOS‑Widget‑Stil oben rechts: **App‑Ablage** (Apps per Klick starten, per Drag & Drop hinzufügen, Rechtsklick zum Sortieren/Entfernen) und optional **Proxmox‑Status** (Cluster, Speicher, CPU/RAM/Disk) |
-| **Wallpaper** | selbst gerenderte Golden‑Gate‑Szene (Tag/Nacht), automatischer Wechsel 7/19 Uhr |
+| **Kontrollzentrum** (Symbol neben der Uhr) | Glas‑Panel wie bei macOS: Netzwerk, Bildschirmfoto, Sperren, Aktivitätsanzeige, Einstellungen sowie Regler für **Helligkeit**, **Lautstärke** (inkl. Stumm) und **Hintergrund hell ↔ dunkel** (mit „Auto“ nach Tageszeit). Helligkeit nutzt die Hintergrundbeleuchtung oder – z. B. per xrdp – eine klick‑durchlässige Abdunklung |
+| **Wallpaper** | stufenlos zwischen Hell‑ und Dunkelbild überblendet; folgt automatisch der Tageszeit (hell 8–17 Uhr, dunkel 20–6 Uhr, weiche Übergänge). Mitgeliefert: selbst gerenderte Golden‑Gate‑Szene; **macOS‑Dynamic‑Wallpaper (.heic) lassen sich importieren** |
+| **Desktopsymbole** | Rechtsklick auf den Desktop → *Desktopsymbole ein‑/ausblenden* (wie unter Windows) |
 | **Terminal** | dunkles Farbschema, Innenabstand, ohne Menüleiste |
 | **SSH‑Begrüßung** (optional) | Hostname als Blockschrift + Systeminfos inkl. GPU |
 
@@ -42,13 +44,19 @@ Optionen: `--no-themes` (keine Downloads), `--ssh-welcome` (Begrüßung bei SSH�
 Das Skript läuft als normaler Benutzer in der laufenden XFCE‑Sitzung, sichert vorher
 `~/.config/xfce4`, `gtk.css` und `.bashrc` und lädt die Themes direkt von den Original‑Projekten.
 
-Benötigte Pakete: `xfce4-docklike-plugin xfce4-genmon-plugin xfce4-whiskermenu-plugin xfce4-pulseaudio-plugin python3-gi gir1.2-gtk-3.0 python3-pil python3-psutil python3-requests x11-utils curl git xz-utils unzip xdg-user-dirs`
+Benötigte Pakete: `xfce4-docklike-plugin xfce4-genmon-plugin xfce4-whiskermenu-plugin xfce4-pulseaudio-plugin python3-gi gir1.2-gtk-3.0 python3-pil python3-psutil python3-requests libheif1 libheif-plugin-libde265 x11-utils curl git xz-utils unzip xdg-user-dirs`
 
 ## Eigenes Wallpaper
 
-Bilder nach `~/Bilder/GoldenGate/` (bzw. dem XDG‑Bilderordner) legen – sie haben Vorrang vor den mitgelieferten.
-Steht `day`/`light` bzw. `night`/`dark` im Dateinamen, wird zwischen Tag‑ und Nachtbild gewechselt.
-Das Original‑Wallpaper von macOS findest du auf einem Mac unter `/System/Library/Desktop Pictures/`.
+Ein dynamisches macOS‑Wallpaper (`.heic` mit Hell‑ und Dunkelvariante) übernehmen:
+
+```bash
+~/.local/share/goldengate/dynamic-wallpaper --import ~/Downloads/Dynamic.heic
+```
+
+Die Bilder landen in `~/Bilder/GoldenGate/`, der Regler im Kontrollzentrum blendet zwischen ihnen über.
+Eigenes Bildpaar: `dynamic-wallpaper --set hell.jpg dunkel.jpg`; fest einstellen: `--mix 0..100`, zurück zur Tageszeit: `--auto`.
+Benötigt `libheif1` und `libheif-plugin-libde265` (installiert `./install.sh --deps` mit).
 
 ## Widgets
 
@@ -76,7 +84,8 @@ Ohne Proxmox‑Konfiguration rückt die App‑Ablage automatisch nach oben.
 ## Aufbau
 
 ```
-bin/        spotlight.py, launchpad.py, taskmanager.py, active-app, dynamic-wallpaper, dock-position, welcome*
+bin/        spotlight.py, launchpad.py, taskmanager.py, controlcenter.py, goldengate_wall.py,
+            dynamic-wallpaper, desktop-icons-toggle, active-app, dock-position, welcome*
 widgets/    app_widget.py (App-Ablage), pve_widget.py (Proxmox-Status + gemeinsamer Widget-Stil)
 config/     gtk.css (Menüleiste/Dock), docklike.rc, pve-widget.ini.example
 screenshots/
