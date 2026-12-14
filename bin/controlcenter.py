@@ -478,10 +478,7 @@ class ControlCenter(Gtk.Window):
         """Weichgezeichneter Ausschnitt des aktuellen Wallpapers unter dem Fenster."""
         try:
             from PIL import Image, ImageEnhance, ImageFilter
-            path = run("xfconf-query", "-c", "xfce4-desktop", "-p",
-                       "/backdrop/screen0/monitorX11-1/workspace0/last-image").strip()
-            if not os.path.isfile(path):
-                path = gw.render(*gw.current())
+            path = gw.render(*gw.current())  # Monitorbild (aus dem Cache)
             s = self.get_scale_factor()
             sw, sh = gw.screen_size()
             img = Image.open(path).convert("RGB")

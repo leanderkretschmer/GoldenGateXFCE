@@ -72,14 +72,24 @@ def auto_mix(t=None):
 
 
 # ----------------------------------------------------------------------------- Rendering
-def screen_size():
+def monitors(pos=False):
+    """[(Name, Breite, Höhe)] bzw. mit pos=True [(Name, B, H, X, Y)] aller aktiven Ausgänge (physische Pixel)."""
     try:
         out = subprocess.run(["xrandr", "--current"], capture_output=True, text=True, timeout=5).stdout
-        m = re.search(r"current (\d+) x (\d+)", out)
-        if m:
-            return int(m.group(1)), int(m.group(2))
+        r = [(m.group(1), int(m.group(2)), int(m.group(3)), int(m.group(4)), int(m.group(5)))
+             for m in re.finditer(r"^(\S+) connected (?:primary )?(\d+)x(\d+)\+(\d+)\+(\d+)", out, re.M)]
+        return r if pos else [m[:3] for m in r]
     except (OSError, subprocess.TimeoutExpired):
-        pass
+        return []
+
+
+def screen_size():
+    """Größe, für die das Wallpaper gerendert wird: größter einzelner Monitor
+    (xfdesktop zieht das Bild pro Monitor auf, nicht über den ganzen Bildschirmverbund)."""
+    mons = monitors()
+    if mons:
+        _, w, h = max(mons, key=lambda m: m[1] * m[2])
+        return w, h
     return 3840, 2160
 
 
@@ -98,8 +108,54 @@ def _fit(path, size):
     return img.crop((l, t, l + W, t + H))
 
 
+class WallPath(str):
+    """Pfad des Monitorbildes; .span = Bild über alle Monitore (oder None bei nur einem Monitor)."""
+    span = None
+
+
 def render(cfg, mix, size=None):
-    """Pfad eines Bildes mit Dunkelgrad *mix* (gerundet auf STEP), erzeugt bei Bedarf."""
+    """Pfad eines Bildes mit Dunkelgrad *mix* (gerundet auf STEP), erzeugt bei Bedarf.
+
+    Bei mehreren Monitoren wird zusätzlich ein Gesamtbild (je Monitor eine Kachel) erzeugt:
+    Kann xfdesktop die Monitore nicht einzeln erkennen (z. B. xrdp ohne RandR 1.5 → „X11-1“),
+    zieht es sonst ein 16:9-Bild über die ganze Breite auf – riesiger Puffer, schwarzer Hintergrund.
+    """
+    out = WallPath(_render_one(cfg, mix, size))
+    mons = monitors(pos=True)
+    if size is None and len(mons) > 1:
+        out.span = _render_span(cfg, mix, out, mons)
+    return out
+
+
+def _render_span(cfg, mix, tile_path, mons):
+    from PIL import Image
+    W = max(m[3] + m[1] for m in mons)
+    H = max(m[4] + m[2] for m in mons)
+    lay = hashlib.sha1(repr(sorted(m[1:] for m in mons)).encode()).hexdigest()[:6]
+    out = tile_path[:-len(".jpg")] + f"-span{lay}.jpg"
+    if os.path.exists(out):
+        return out
+    tile = Image.open(tile_path)
+    img = Image.new("RGB", (W, H))
+    for _n, w, h, x, y in mons:
+        t = tile if tile.size == (w, h) else _fit_img(tile, (w, h))
+        img.paste(t, (x, y))
+    tmp = out + ".tmp.jpg"
+    img.save(tmp, quality=90)
+    os.replace(tmp, out)
+    return out
+
+
+def _fit_img(img, size):
+    from PIL import Image
+    W, H = size
+    k = max(W / img.width, H / img.height)
+    img = img.resize((math.ceil(img.width * k), math.ceil(img.height * k)), Image.LANCZOS)
+    l, t = (img.width - W) // 2, (img.height - H) // 2
+    return img.crop((l, t, l + W, t + H))
+
+
+def _render_one(cfg, mix, size=None):
     from PIL import Image
     size = size or screen_size()
     mix = int(round(mix / STEP) * STEP)
@@ -151,14 +207,22 @@ def apply(path):
             props = _BUS.call_sync("GetAllProperties", GLib.Variant("(ss)", ("xfce4-desktop", "/backdrop")),
                                    0, 2000, None).unpack()[0]
             cur = _current_workspace()
-            keys = sorted((k for k in props if k.endswith("/last-image")),
-                          key=lambda k: (f"/workspace{cur}/" not in k, k))
+            keys = {k for k in props if k.endswith("/last-image")}
+            names = [m[0] for m in monitors()]
+            span = getattr(path, "span", None)
+            # auch Monitore ohne bisherigen Eintrag (z. B. neu per RDP hinzugekommen) versorgen
+            for name in names + (["X11-1"] if span else []):
+                for ws in range(_workspace_count()):
+                    keys.add(f"/backdrop/screen0/monitor{name}/workspace{ws}/last-image")
+            keys = sorted(keys, key=lambda k: (f"/workspace{cur}/" not in k, k))
             for k in keys:
-                if props[k] != path:
-                    _BUS.call_sync("SetProperty", GLib.Variant("(ssv)", ("xfce4-desktop", k, GLib.Variant("s", path))),
+                mon = k.split("/")[3][len("monitor"):]
+                want = str(span) if span and mon not in names else str(path)  # Ersatzmonitor → Gesamtbild
+                if props.get(k) != want:
+                    _BUS.call_sync("SetProperty", GLib.Variant("(ssv)", ("xfce4-desktop", k, GLib.Variant("s", want))),
                                    0, 2000, None)
                 style = k[:-len("last-image")] + "image-style"
-                if props.get(style, 5) != 5:
+                if props.get(style) != 5:
                     _BUS.call_sync("SetProperty", GLib.Variant("(ssv)", ("xfce4-desktop", style, GLib.Variant("i", 5))),
                                    0, 2000, None)
             return
@@ -167,9 +231,18 @@ def apply(path):
     props = subprocess.run(["xfconf-query", "-c", "xfce4-desktop", "-l"], capture_output=True, text=True).stdout
     for p in props.split():
         if p.endswith("/last-image"):
-            subprocess.run(["xfconf-query", "-c", "xfce4-desktop", "-p", p, "-s", path])
+            subprocess.run(["xfconf-query", "-c", "xfce4-desktop", "-p", p, "-s", str(path)])
         elif p.endswith("/image-style"):
             subprocess.run(["xfconf-query", "-c", "xfce4-desktop", "-p", p, "-s", "5"])
+
+
+def _workspace_count():
+    try:
+        out = subprocess.run(["xfconf-query", "-c", "xfwm4", "-p", "/general/workspace_count"],
+                             capture_output=True, text=True, timeout=2).stdout
+        return max(1, int(out.strip()))
+    except Exception:
+        return 1
 
 
 def _current_workspace():

@@ -27,6 +27,7 @@ Ein macOS‑27‑„Golden Gate“‑inspirierter Desktop für **XFCE 4.20** (ge
 | **Widgets** | Glas‑Karten im macOS‑Widget‑Stil oben rechts: **App‑Ablage** (Apps per Klick starten, per Drag & Drop hinzufügen, Rechtsklick zum Sortieren/Entfernen) und optional **Proxmox‑Status** (Cluster, Speicher, CPU/RAM/Disk) |
 | **Kontrollzentrum** (Symbol neben der Uhr) | Glas‑Panel wie bei macOS: Netzwerk, Bildschirmfoto, Sperren, Aktivitätsanzeige, Einstellungen sowie Regler für **Helligkeit**, **Lautstärke** (inkl. Stumm) und **Hintergrund hell ↔ dunkel** (mit „Auto“ nach Tageszeit). Helligkeit nutzt die Hintergrundbeleuchtung oder – z. B. per xrdp – eine klick‑durchlässige Abdunklung |
 | **Wallpaper** | stufenlos zwischen Hell‑ und Dunkelbild überblendet; folgt automatisch der Tageszeit (hell 8–17 Uhr, dunkel 20–6 Uhr, weiche Übergänge). Mitgeliefert: selbst gerenderte Golden‑Gate‑Szene; **macOS‑Dynamic‑Wallpaper (.heic) lassen sich importieren** |
+| **Mehrere Monitore** | Wallpaper je Monitor; bei sehr breiten Sitzungen (z. B. xrdp mit drei 5K‑Monitoren, > 8192 px), in denen xfdesktop nichts zeichnet, übernimmt `desktop_bg.py` den Hintergrund (Desktopsymbole entfallen dann) |
 | **Desktopsymbole** | Rechtsklick auf den Desktop → *Desktopsymbole ein‑/ausblenden* (wie unter Windows) |
 | **Terminal** | dunkles Farbschema, Innenabstand, ohne Menüleiste |
 | **SSH‑Begrüßung** (optional) | Hostname als Blockschrift + Systeminfos inkl. GPU |

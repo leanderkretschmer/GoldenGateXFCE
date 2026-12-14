@@ -106,6 +106,7 @@ mkdir -p "$GG/wallpapers" "$SHARE/applications" "$SHARE/icons/hicolor/scalable/a
          "$(xdg-user-dir PICTURES 2>/dev/null || echo "$HOME/Pictures")/GoldenGate"
 install -m 755 "$REPO"/bin/{spotlight.py,launchpad.py,launchpad-toggle,taskmanager.py,controlcenter.py,controlcenter-toggle,active-app,dynamic-wallpaper,dock-position,welcome,welcome-banner} "$GG/"
 install -m 644 "$REPO/bin/goldengate_wall.py" "$GG/"
+install -m 755 "$REPO/bin/desktop_bg.py" "$GG/"
 install -m 644 "$REPO"/assets/wallpapers/*.jpg "$GG/wallpapers/"
 install -m 644 "$REPO"/assets/icons/{goldengate-logo,goldengate-controlcenter}.svg "$SHARE/icons/hicolor/scalable/apps/"
 gtk-update-icon-cache -q "$SHARE/icons/hicolor" 2>/dev/null || true
@@ -156,6 +157,14 @@ cat > "$CONF/autostart/goldengate-launchpad.desktop" <<EOF
 Type=Application
 Name=GoldenGateXFCE – Launchpad-Dienst
 Exec=python3 -I $GG/launchpad.py --daemon
+X-GNOME-Autostart-enabled=true
+EOF
+# Hintergrund bei sehr breiten Mehrschirm-Sitzungen (> 8192 px), in denen xfdesktop nichts zeichnet
+cat > "$CONF/autostart/goldengate-desktop-bg.desktop" <<EOF
+[Desktop Entry]
+Type=Application
+Name=GoldenGateXFCE – Hintergrund (Mehrschirm)
+Exec=sh -c "sleep 3; exec python3 -I $GG/desktop_bg.py"
 X-GNOME-Autostart-enabled=true
 EOF
 cat > "$CONF/autostart/goldengate-controlcenter.desktop" <<EOF
