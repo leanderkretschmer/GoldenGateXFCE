@@ -38,7 +38,7 @@ ok()   { printf '%s✓%s   %s\n' "$c_ok" "$c_off" "$*"; }
 command -v xfconf-query >/dev/null || { echo "xfconf-query fehlt – läuft hier XFCE?" >&2; exit 1; }
 
 PKGS=(xfce4-docklike-plugin xfce4-genmon-plugin xfce4-whiskermenu-plugin xfce4-pulseaudio-plugin
-      python3-gi gir1.2-gtk-3.0 python3-pil python3-psutil x11-utils curl git xz-utils unzip xdg-user-dirs)
+      python3-gi gir1.2-gtk-3.0 python3-pil python3-psutil python3-requests x11-utils curl git xz-utils unzip xdg-user-dirs)
 missing=()
 for p in "${PKGS[@]}"; do dpkg -s "$p" >/dev/null 2>&1 || missing+=("$p"); done
 if (( ${#missing[@]} )); then
@@ -158,6 +158,35 @@ EOF
 pkill -u "$USER" -f "$GG/launchpad.py" 2>/dev/null || true
 setsid -f python3 -I "$GG/launchpad.py" --daemon >/dev/null 2>&1
 update-desktop-database -q "$SHARE/applications" 2>/dev/null || true
+
+# ---------------------------------------------------------------- Desktop-Widgets
+step "Installiere Desktop-Widgets"
+install -m 755 "$REPO"/widgets/{pve_widget.py,app_widget.py} "$GG/"
+mkdir -p "$CONF/pve-widget" "$CONF/goldengate"
+install -m 644 "$REPO/config/pve-widget.ini.example" "$CONF/pve-widget/config.ini.example"
+cat > "$CONF/autostart/goldengate-app-widget.desktop" <<EOF
+[Desktop Entry]
+Type=Application
+Name=GoldenGateXFCE – App-Ablage (Widget)
+Exec=sh -c "sleep 7; exec python3 -I $GG/app_widget.py"
+X-GNOME-Autostart-enabled=true
+X-GoldenGateXFCE=true
+EOF
+if [[ -f "$CONF/pve-widget/config.ini" ]]; then
+  cat > "$CONF/autostart/goldengate-pve-widget.desktop" <<EOF
+[Desktop Entry]
+Type=Application
+Name=GoldenGateXFCE – Proxmox-Widgets
+Exec=sh -c "sleep 5; exec python3 -I $GG/pve_widget.py"
+X-GNOME-Autostart-enabled=true
+X-GoldenGateXFCE=true
+EOF
+  ok "Proxmox-Widgets aktiv (Konfiguration gefunden)"
+else
+  ok "Proxmox-Widgets: Vorlage liegt in $CONF/pve-widget/config.ini.example – als config.ini kopieren und install.sh erneut starten"
+fi
+pkill -u "$USER" -f "$GG/app_widget.py" 2>/dev/null || true
+setsid -f python3 -I "$GG/app_widget.py" >/dev/null 2>&1
 ok "Programme installiert"
 
 # ---------------------------------------------------------------- Aussehen

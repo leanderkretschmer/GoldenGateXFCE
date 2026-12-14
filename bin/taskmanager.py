@@ -3,7 +3,7 @@
 
 Reiter „Prozesse“ (sortierbare Liste, Suche, Task beenden) und „Leistung“
 (CPU, Arbeitsspeicher, Datenträger, Netzwerk, NVIDIA-GPUs mit 60-s-Verlauf).
-Test ohne Fenster: TASKMGR_TEST_PNG=/pfad.png [TASKMGR_TEST_VIEW=cpu|mem|disk:sda|net:eth0|gpu:0|procs]
+Test ohne Fenster: TASKMGR_TEST_PNG=/pfad.png [TASKMGR_TEST_VIEW=cpu|mem|disk:sda|net:eth0|gpu:0|procs] [TASKMGR_TEST_SCALE=2]
 """
 import collections
 import math
@@ -887,9 +887,18 @@ def main():
                     tm.side.select_row(r)
 
         def snap():
-            pb = off.get_pixbuf()
-            if pb:
-                pb.savev(TEST_PNG, "png", [], [])
+            sc = int(os.environ.get("TASKMGR_TEST_SCALE", "1"))
+            if sc > 1:  # scharf in HiDPI rendern statt Pixbuf in logischen Pixeln
+                import cairo
+                a = off.get_allocation()
+                surf = cairo.ImageSurface(cairo.FORMAT_ARGB32, a.width * sc, a.height * sc)
+                surf.set_device_scale(sc, sc)
+                off.draw(cairo.Context(surf))
+                surf.write_to_png(TEST_PNG)
+            else:
+                pb = off.get_pixbuf()
+                if pb:
+                    pb.savev(TEST_PNG, "png", [], [])
             tm.s.close()
             Gtk.main_quit()
             return False

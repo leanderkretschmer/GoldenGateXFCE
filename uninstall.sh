@@ -14,9 +14,12 @@ echo "==> Beende Hintergrunddienste"
 pkill -u "$USER" -f "$GG/dynamic-wallpaper" 2>/dev/null || true
 pkill -u "$USER" -f "$GG/dock-position" 2>/dev/null || true
 pkill -u "$USER" -f "$GG/launchpad.py" 2>/dev/null || true
+pkill -u "$USER" -f "$GG/app_widget.py" 2>/dev/null || true
+pkill -u "$USER" -f "$GG/pve_widget.py" 2>/dev/null || true
 
 echo "==> Entferne Programme, Starter und Autostart-Einträge"
-rm -f "$CONF/autostart/goldengate-wallpaper.desktop" "$CONF/autostart/goldengate-dock.desktop" "$CONF/autostart/goldengate-launchpad.desktop"
+rm -f "$CONF/autostart/goldengate-wallpaper.desktop" "$CONF/autostart/goldengate-dock.desktop" "$CONF/autostart/goldengate-launchpad.desktop" \
+      "$CONF/autostart/goldengate-app-widget.desktop" "$CONF/autostart/goldengate-pve-widget.desktop"
 for f in "$SHARE/applications/"*.desktop; do
   [[ -f $f ]] && grep -q '^X-GoldenGateXFCE=true' "$f" && rm -f "$f"
 done

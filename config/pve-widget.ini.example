@@ -1,0 +1,19 @@
+[proxmox]
+# URL deines Proxmox-Hosts (Port 8006)
+url = https://proxmox.example:8006
+# API-Token mit Rolle PVEAuditor (nur lesen), Format USER@REALM!TOKENNAME
+token_id = widget@pve!desktop
+token_secret = 00000000-0000-0000-0000-000000000000
+# false = selbstsigniertes Zertifikat akzeptieren, true = prüfen, oder Pfad zur CA-Datei
+verify_ssl = false
+
+[widget]
+# Aktualisierung in Sekunden
+interval = 10
+# Position der Karten; negative Werte = Abstand vom rechten/unteren Rand
+x = -24
+y = 36
+# Erscheinungsbild wie macOS: dark | light
+theme = dark
+# Deckkraft des Glas-Materials (0 = klar, 1 = undurchsichtig)
+glass = 0.72
