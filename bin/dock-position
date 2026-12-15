@@ -12,5 +12,5 @@ while :; do
       xfconf-query -c xfce4-panel -p /panels/panel-2/position -s "$pos" && last=$pos
     fi
   fi
-  sleep 3
+  sleep 1
 done

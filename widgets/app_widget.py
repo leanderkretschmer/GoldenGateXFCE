@@ -219,6 +219,10 @@ class Widget(Gtk.Window):
         self.show_all()
         self.update_backdrop()
         GLib.timeout_add_seconds(10, self.tick)
+        # Live-Resize (z. B. RDP-Fenster): sofort an den neuen Rand rücken
+        scr = Gdk.Screen.get_default()
+        for sig in ("size-changed", "monitors-changed"):
+            scr.connect(sig, lambda *_: GLib.timeout_add(250, lambda: self.tick() and False))
 
     # ---------- Darstellung
     def monitor(self):

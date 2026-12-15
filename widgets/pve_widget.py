@@ -535,6 +535,9 @@ def run_widget(cfg):
             self.show_all()
             self.refresh()
             GLib.timeout_add_seconds(cfg["interval"], self.refresh)
+            scr = Gdk.Screen.get_default()  # Live-Resize: sofort neu positionieren
+            for sig in ("size-changed", "monitors-changed"):
+                scr.connect(sig, lambda *_: GLib.timeout_add(250, lambda: (self.update_backdrop(), self.relayout()) and False))
 
         def monitor(self):
             d = self.get_display()

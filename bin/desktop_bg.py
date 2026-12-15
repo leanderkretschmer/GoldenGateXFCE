@@ -146,8 +146,10 @@ class App(Gtk.Application):
     def do_startup(self):
         Gtk.Application.do_startup(self)
         self.hold()
-        Gdk.Screen.get_default().connect("monitors-changed", lambda *_: GLib.timeout_add(800, self.sync))
-        Gdk.Screen.get_default().connect("size-changed", lambda *_: GLib.timeout_add(800, self.sync))
+        # Live-Resize (RDP-Fenster ziehen): viele Ereignisse hintereinander → erst nach Ruhe reagieren
+        self._debounce = None
+        Gdk.Screen.get_default().connect("monitors-changed", self.on_resize)
+        Gdk.Screen.get_default().connect("size-changed", self.on_resize)
         try:
             self.bus = Gio.bus_get_sync(Gio.BusType.SESSION, None)
             self.bus.signal_subscribe("org.xfce.Xfconf", "org.xfce.Xfconf", "PropertyChanged", "/org/xfce/Xfconf",
@@ -181,8 +183,18 @@ class App(Gtk.Application):
         else:
             # RDP-Neuverbindung mit anderer Auflösung: xfdesktop (ohne RandR 1.5) behält die alte
             # Fenstergröße → schwarze Ränder. Prüfen und xfdesktop ggf. neu starten.
-            GLib.timeout_add(1500, self.check_xfdesktop)
+            GLib.timeout_add(300, self.check_xfdesktop)
         self.wake_wallpaper()
+        return False
+
+    def on_resize(self, *_):
+        if self._debounce:
+            GLib.source_remove(self._debounce)
+        self._debounce = GLib.timeout_add(700, self._resized)
+
+    def _resized(self):
+        self._debounce = None
+        self.sync()
         return False
 
     def check_xfdesktop(self, tries=[0]):
@@ -195,10 +207,17 @@ class App(Gtk.Application):
             spawn(["xfdesktop"])
         elif size != scr:
             print(f"xfdesktop {size[0]}x{size[1]} ≠ Bildschirm {scr[0]}x{scr[1]} – Neustart", file=sys.stderr)
-            try:  # erst das Bild für die neue Größe bereitstellen, sonst zeigt xfdesktop nur die Farbe
-                gw.apply(gw.render(*gw.current()))
-            except Exception as e:
-                print("Hintergrund:", e, file=sys.stderr)
+            # sofort neu starten – xfdesktop zieht das bisherige Bild selbst auf die neue Größe;
+            # das passgenaue Bild rendert dynamic-wallpaper danach im Hintergrund.
+            # Nur wenn die Datei fehlt, vorher rendern (sonst zeigt xfdesktop bloß die Farbe).
+            cur = subprocess.run(["xfconf-query", "-c", "xfce4-desktop", "-p",
+                                  "/backdrop/screen0/monitorX11-1/workspace0/last-image"],
+                                 capture_output=True, text=True).stdout.strip()
+            if cur and not os.path.isfile(cur):
+                try:
+                    gw.apply(gw.render(*gw.current()))
+                except Exception as e:
+                    print("Hintergrund:", e, file=sys.stderr)
             subprocess.run(["xfdesktop", "--quit"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             GLib.timeout_add(500, lambda: spawn(["xfdesktop"]) or False)
         tries[0] = 0

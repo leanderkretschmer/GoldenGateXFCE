@@ -184,6 +184,9 @@ class Dimmer(Gtk.Window):
         self.connect("draw", self.on_draw)
         self.connect("realize", lambda w: w.input_shape_combine_region(cairo.Region()))
         self.fit()
+        scr = Gdk.Screen.get_default()  # Live-Resize: Abdunklung auf neue Größe ziehen
+        for sig in ("size-changed", "monitors-changed"):
+            scr.connect(sig, lambda *_: GLib.timeout_add(250, lambda: self.fit() or False))
 
     def fit(self):
         g = Gdk.Display.get_default().get_monitor(0).get_geometry()
