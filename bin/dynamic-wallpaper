@@ -32,7 +32,7 @@ def daemon():
         try:
             cfg, mix = gw.current()
             mix = int(round(mix / gw.STEP) * gw.STEP)
-            sig = (cfg["light"], cfg["dark"], mix)
+            sig = (cfg["light"], cfg["dark"], mix, gw.screen_size(), len(gw.monitors()))  # neu bei Auflösungswechsel
             if sig != last:
                 gw.apply(gw.render(cfg, mix))
                 last = sig

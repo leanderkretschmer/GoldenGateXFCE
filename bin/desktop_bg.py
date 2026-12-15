@@ -34,6 +34,34 @@ def too_big():
     return W > LIMIT or H > LIMIT
 
 
+def screen_px():
+    d = Gdk.Display.get_default()
+    W = H = 0
+    for i in range(d.get_n_monitors()):
+        m = d.get_monitor(i)
+        g, s = m.get_geometry(), m.get_scale_factor()
+        W, H = max(W, (g.x + g.width) * s), max(H, (g.y + g.height) * s)
+    return W, H
+
+
+def xfdesktop_size():
+    """Größe des xfdesktop-Desktopfensters in physischen Pixeln (None, wenn keins da ist)."""
+    try:
+        out = subprocess.run(["xwininfo", "-root", "-tree"], capture_output=True, text=True, timeout=3).stdout
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    for line in out.splitlines():
+        if '("xfdesktop" "Xfdesktop")' in line and "+0+0" in line:
+            try:
+                w, h = line.split(")")[-1].split()[0].split("+")[0].split("x")
+                w, h = int(w), int(h)
+            except (IndexError, ValueError):
+                continue
+            if w > 100 and h > 100:
+                return w, h
+    return None
+
+
 def spawn(cmd):
     try:
         subprocess.Popen(cmd, start_new_session=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -127,6 +155,7 @@ class App(Gtk.Application):
         except GLib.Error:
             pass
         self.sync()
+        GLib.timeout_add(4000, self.check_xfdesktop)
 
     def do_activate(self):
         pass
@@ -149,7 +178,43 @@ class App(Gtk.Application):
                 w.destroy()
             self.wins = []
             spawn(["xfdesktop"])
+        else:
+            # RDP-Neuverbindung mit anderer Auflösung: xfdesktop (ohne RandR 1.5) behält die alte
+            # Fenstergröße → schwarze Ränder. Prüfen und xfdesktop ggf. neu starten.
+            GLib.timeout_add(1500, self.check_xfdesktop)
+        self.wake_wallpaper()
         return False
+
+    def check_xfdesktop(self, tries=[0]):
+        scr = screen_px()
+        size = xfdesktop_size()
+        if size is None:  # (noch) kein Desktop-Fenster – evtl. startet es gerade
+            tries[0] += 1
+            if tries[0] <= 3:
+                return True
+            spawn(["xfdesktop"])
+        elif size != scr:
+            print(f"xfdesktop {size[0]}x{size[1]} ≠ Bildschirm {scr[0]}x{scr[1]} – Neustart", file=sys.stderr)
+            subprocess.run(["xfdesktop", "--quit"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            GLib.timeout_add(500, lambda: spawn(["xfdesktop"]) or False)
+        tries[0] = 0
+        return False
+
+    def wake_wallpaper(self):
+        """dynamic-wallpaper sofort neu rendern lassen (neue Auflösung)."""
+        for pid in os.listdir("/proc"):
+            if not pid.isdigit():
+                continue
+            try:
+                args = open(f"/proc/{pid}/cmdline", "rb").read().split(b"\0")
+            except OSError:
+                continue
+            if any(a.endswith(b"goldengate/dynamic-wallpaper") for a in args[:3]) and \
+                    not any(a.startswith(b"--") for a in args[1:] if a):
+                try:
+                    os.kill(int(pid), 10)  # SIGUSR1
+                except OSError:
+                    pass
 
     def rebuild(self):
         disp = Gdk.Display.get_default()
