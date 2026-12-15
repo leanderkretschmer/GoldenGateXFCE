@@ -195,6 +195,10 @@ class App(Gtk.Application):
             spawn(["xfdesktop"])
         elif size != scr:
             print(f"xfdesktop {size[0]}x{size[1]} ≠ Bildschirm {scr[0]}x{scr[1]} – Neustart", file=sys.stderr)
+            try:  # erst das Bild für die neue Größe bereitstellen, sonst zeigt xfdesktop nur die Farbe
+                gw.apply(gw.render(*gw.current()))
+            except Exception as e:
+                print("Hintergrund:", e, file=sys.stderr)
             subprocess.run(["xfdesktop", "--quit"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             GLib.timeout_add(500, lambda: spawn(["xfdesktop"]) or False)
         tries[0] = 0

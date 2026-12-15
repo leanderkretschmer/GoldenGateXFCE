@@ -88,6 +88,9 @@ GoldenGateXFCE läuft auch per RDP (getestet mit xrdp 0.10 und GPU‑Beschleunig
 - **Mehrere Monitore:** Menüleiste und Dock sitzen auf dem primären Monitor. Ist die Gesamtfläche
   breiter oder höher als 8192 px (z. B. drei 5K‑Monitore), zeichnet xfdesktop keinen Hintergrund mehr –
   dann übernimmt `desktop_bg.py`. Besser: die Gesamtauflösung im RDP‑Client auf höchstens 8192 px Breite (z. B. 4K) begrenzen.
+- **Auflösung beim Verbinden:** gespeicherte XFCE‑Anzeigeprofile werden per xrdp nicht automatisch
+  angewendet (sonst überschreiben sie die Auflösung des RDP‑Clients). Wechselt die Auflösung beim
+  Neuverbinden, passt `desktop_bg.py` xfdesktop und Wallpaper automatisch an.
 - Fensterschatten sind abgeschaltet, das spart Compositing‑Arbeit.
 
 ## Entfernen

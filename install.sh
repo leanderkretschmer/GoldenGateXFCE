@@ -265,6 +265,11 @@ set_s xfwm4 /general/title_alignment center
 set_s xfwm4 /general/button_layout "CHM|"
 set_b xfwm4 /general/use_compositing true
 set_b xfwm4 /general/show_dock_shadow false
+# Per xrdp bestimmt der RDP-Client die Auflösung; gespeicherte Anzeigeprofile würden sie bei
+# jeder Verbindung überschreiben (zu kleines/großes Bild, schwarze Ränder)
+if [[ -n "${XRDP_SESSION:-}" ]]; then
+  xfconf-query -c displays -p /AutoEnableProfiles -n -t int -s 0
+fi
 # Fensterschatten aus: spart viel Compositing-Arbeit, v. a. per Remote-Desktop
 set_b xfwm4 /general/show_frame_shadow false
 set_b xfwm4 /general/show_popup_shadow false

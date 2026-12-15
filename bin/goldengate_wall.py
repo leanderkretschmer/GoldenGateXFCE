@@ -164,12 +164,7 @@ def _render_one(cfg, mix, size=None):
     out = os.path.join(CACHE, f"{key}-{mix:03d}.jpg")
     if os.path.exists(out):
         return out
-    for f in os.listdir(CACHE):  # alte Sätze (andere Bilder/Auflösung) aufräumen
-        if not f.startswith(key):
-            try:
-                os.remove(os.path.join(CACHE, f))
-            except OSError:
-                pass
+    _cleanup(key)
     base = {}
     for name in ("light", "dark"):
         p = os.path.join(CACHE, f"{key}-{name}.png")
@@ -194,6 +189,25 @@ def _xfconf_bus():
 
 
 _BUS = None
+
+
+def _cleanup(key, keep=3):
+    """Nur die zuletzt genutzten Sätze behalten (z. B. je RDP-Auflösung einen) – nie den aktuellen löschen."""
+    sets = {}
+    for f in os.listdir(CACHE):
+        k = f.split("-", 1)[0]
+        try:
+            sets[k] = max(sets.get(k, 0), os.path.getmtime(os.path.join(CACHE, f)))
+        except OSError:
+            pass
+    sets[key] = float("inf")
+    old = sorted(sets, key=sets.get, reverse=True)[keep:]
+    for f in os.listdir(CACHE):
+        if f.split("-", 1)[0] in old:
+            try:
+                os.remove(os.path.join(CACHE, f))
+            except OSError:
+                pass
 
 
 def apply(path):
